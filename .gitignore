@@ -1,5 +1,6 @@
-# --- Lab 2: media never goes into the repository ---------------------------
+# --- Lab 2 and Lab 4: media and models never go into the repository -------
 data/
+ai/models/*.onnx
 *.ts
 *.m4s
 *.mp4

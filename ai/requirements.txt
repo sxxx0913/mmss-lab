@@ -1,0 +1,6 @@
+# Lab 4: pinned versions of the environment that produced results/inference.csv
+onnxruntime==1.23.2
+onnx==1.19.1
+opencv-python==5.0.0
+numpy==2.5.4
+psutil==7.2.2

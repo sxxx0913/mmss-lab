@@ -73,6 +73,16 @@ HOME_TEAM = "DRT"
 AWAY_TEAM = "URT"
 SCORE_HOME, SCORE_AWAY = 12, 9
 
+# --------------------------------------------------------------------------- #
+# Lab 4 — the intelligent module (ADR-0007)
+# --------------------------------------------------------------------------- #
+# The model runs on the edge node in the float32 variant: on this computer the
+# int8 variant is twice as fast but counts 3 players fewer on a frame of 15
+# (docs/inference.md, "Trade-off and recommendation").
+MODEL = "float32"               # "float32" or "int8"
+THREADS = 1                     # EDGE_THREADS of ai/bench.py
+ANALYSIS_FPS = 2.0              # fa of formula (1); the budget is 1/fa = 500 ms
+
 
 # --------------------------------------------------------------------------- #
 # Stage 3 — transformation: content processing
@@ -89,6 +99,32 @@ def _rounded_bar(img: np.ndarray, x: int, y: int, w: int, h: int, alpha: float =
     return img
 
 
+_DET = None
+_LAST = {"boxes": None, "count": 0}
+PEOPLE_ROWS: list[dict] = []
+
+
+def _detector():
+    """The ONNX session, created once for the whole run (the session is reused)."""
+    global _DET
+    if _DET is None:
+        sys.path.insert(0, str(ROOT))
+        from ai.detect import Detector
+        name = "ssd_mobilenet_v1_12.onnx" if MODEL == "float32" else "ssd_mobilenet_v1_12_int8.onnx"
+        _DET = Detector(ROOT / "ai" / "models" / name, threads=THREADS)
+        _DET.run(np.zeros((360, 640, 3), dtype=np.uint8))   # warm-up, not logged
+    return _DET
+
+
+def _draw_people(img: np.ndarray, boxes, count: int, k: float) -> None:
+    for x0, y0, x1, y1, score in (boxes if boxes is not None else []):
+        cv2.rectangle(img, (int(x0), int(y0)), (int(x1), int(y1)), (60, 190, 255), max(2, int(2 * k)))
+    label = f"people {count}"
+    org = (int(24 * k), int(104 * k))
+    cv2.putText(img, label, org, cv2.FONT_HERSHEY_DUPLEX, 0.8 * k, (0, 0, 0), max(2, int(3 * k)), cv2.LINE_AA)
+    cv2.putText(img, label, org, cv2.FONT_HERSHEY_DUPLEX, 0.8 * k, (60, 190, 255), max(1, int(2 * k)), cv2.LINE_AA)
+
+
 def process(frame: np.ndarray, t: float, frame_index: int) -> np.ndarray:
     """Domain transformation for the sports streaming platform.
 
@@ -101,6 +137,20 @@ def process(frame: np.ndarray, t: float, frame_index: int) -> np.ndarray:
     """
     h, w = frame.shape[:2]
     k = h / 1080.0                      # all sizes scale with the frame height
+
+    # --- intelligent module (Lab 4) ---------------------------------------- #
+    # The model runs every 1/ANALYSIS_FPS seconds, not on every frame; between
+    # analyses the last boxes are drawn again, which is what formula (1) buys.
+    step = max(1, round(FPS / ANALYSIS_FPS))
+    if frame_index % step == 0:
+        det = _detector()               # session creation is not part of tframe
+        t0 = time.perf_counter()
+        boxes, count = det.run(frame)
+        frame_ms = (time.perf_counter() - t0) * 1000.0
+        _LAST["boxes"], _LAST["count"] = boxes, count
+        PEOPLE_ROWS.append({"t_s": round(t, 3), "frame_index": frame_index,
+                            "count": count, "frame_ms": round(frame_ms, 2)})
+
     img = frame.copy()
 
     # --- scoreboard -------------------------------------------------------- #
@@ -138,6 +188,8 @@ def process(frame: np.ndarray, t: float, frame_index: int) -> np.ndarray:
     # frame counter, useful when comparing the reference with an encoded file
     cv2.putText(img, f"f{frame_index:05d}", (int(24 * k), int(72 * k)), cv2.FONT_HERSHEY_SIMPLEX,
                 0.6 * k, (200, 200, 200), thick, cv2.LINE_AA)
+
+    _draw_people(img, _LAST["boxes"], _LAST["count"], k)
     return img
 
 
@@ -146,6 +198,7 @@ def process(frame: np.ndarray, t: float, frame_index: int) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 def build_reference(src: Path, dst: Path, width: int, height: int, fps: int) -> dict:
     """Decode -> transform -> write the lossless reference through a rawvideo pipe."""
+    PEOPLE_ROWS.clear()
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
         raise SystemExit(f"cannot open source {src}")
@@ -197,6 +250,17 @@ def build_reference(src: Path, dst: Path, width: int, height: int, fps: int) -> 
         raise SystemExit("ffmpeg failed while writing the reference")
     elapsed = time.perf_counter() - t0
     cap.release()
+
+    # Lab 4: the result of the model, numbers only; frames and the model stay in data/
+    if PEOPLE_ROWS:
+        people_csv = RESULTS / "people.csv"
+        with people_csv.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=["t_s", "frame_index", "count", "frame_ms"])
+            writer.writeheader()
+            writer.writerows(PEOPLE_ROWS)
+        print(f"people.csv: {len(PEOPLE_ROWS)} analysis frames, "
+              f"mean {sum(r['count'] for r in PEOPLE_ROWS) / len(PEOPLE_ROWS):.1f} persons, "
+              f"median {sorted(r['frame_ms'] for r in PEOPLE_ROWS)[len(PEOPLE_ROWS) // 2]:.0f} ms")
 
     duration = out_index / fps
     print(f"Reference: {out_index} frames, {duration:.1f} s, {width}x{height}, {fps} fps "

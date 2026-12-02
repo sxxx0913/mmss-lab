@@ -6,18 +6,18 @@ Domain: **Sports Event Streaming Platform** (Lab 1, domain 8). Every number belo
 
 ## Ladder
 
-`stream/package.sh` builds the ladder from `data/reference.mkv`. The top rung is the lowest bitrate at which the quality is still acceptable for the domain, SSIM ≥ 0.97, which `results/encoding.csv` puts at about 2900 kbit/s; the rung is set to 3000 and the lower rungs keep the number of bits per pixel constant:
+`stream/package.sh` builds the ladder from `data/reference.mkv`. The top rung is the lowest bitrate at which the quality is still acceptable for the domain, SSIM ≥ 0.97, which `results/encoding.csv` puts at about 3400 kbit/s; the rung is set to 3000 and the lower rungs keep the number of bits per pixel constant:
 
 | Rung | Resolution | Declared, kbit/s | bit/pixel | Measured actual, kbit/s | SSIM | PSNR, dB |
 |---|---|---|---|---|---|---|
-| v0 | 1920 × 1080 | 3000 | 0.048 | 3063 | 0.9691 | 40.06 |
-| v1 | 1280 × 720 | 1330 | 0.048 | 1326 | 0.9558 | 38.40 |
-| v2 | 854 × 480 | 590 | 0.048 | 610 | 0.9430 | 36.67 |
-| v3 (optional) | 640 × 360 | 330 | 0.048 | 359 | 0.9302 | 35.31 |
+| v0 | 1920 × 1080 | 3000 | 0.048 | 3058 | 0.9661 | 39.02 |
+| v1 | 1280 × 720 | 1330 | 0.048 | 1317 | 0.9509 | 37.29 |
+| v2 | 854 × 480 | 590 | 0.048 | 605 | 0.9308 | 35.12 |
+| v3 (optional) | 640 × 360 | 330 | 0.048 | 357 | 0.9125 | 33.69 |
 
 The quality column comes from decoding the packaged playlists themselves (`ffmpeg -i stream/hls/v0/index.m3u8 -i data/reference.mkv -lavfi ssim`), so it describes what a viewer receives. For v1 to v3 the reference is downscaled to the rung resolution with the same Lanczos filter the packager uses, which makes the number read as "this rung against the ideal at this resolution".
 
-The top rung measures 0.9691. The packager runs `-preset veryfast` because it has to keep up with a live event, and that preset is about 3 % less bitrate-efficient than the `medium` preset of session 1. Reaching 0.97 exactly costs roughly 300 kbit/s on every viewer, and ADR-0004 records that as a decision.
+The top rung measures 0.9661. Two things separate it from the 0.97 of the target: the packager runs `-preset veryfast` because it has to keep up with a live event, and that preset is about 3 % less bitrate-efficient than the `medium` preset of session 1; and the reference now carries the detector overlay of Lab 4, whose boxes add detail that both encoders spend bits on, about 0.003 of SSIM. Reaching 0.97 exactly costs roughly 400 kbit/s on every viewer, and ADR-0004 records that as a decision.
 
 Segments are 2 s and every rung places an IDR at each segment boundary (`-g 60 -keyint_min 60 -sc_threshold 0 -force_key_frames "expr:gte(t,n_forced*2)"`), so the player can change rung without a gap. `master.m3u8`:
 
