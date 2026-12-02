@@ -62,7 +62,7 @@ Seven records, all accepted, none superseded.
 |---|---|---|
 | 0001 | Encode and package at the venue, deliver from the cloud | Confirmed. The QoE runs of Lab 2 measure the ladder and the ABR on three link profiles (`results/qoe.csv`), and the encoder never leaves the venue in any measurement. |
 | 0002 | LL-HLS with an adaptive ladder | Partly confirmed. The ladder and the ABR are measured; the LL-HLS tier is not built, and ADR-0004 records why and what the HLS floor costs (`docs/qoe.md`, "the link to the architecture"). |
-| 0003 | Archive to object storage | Confirmed in cost terms only. Lab 2 measures the archive rate at 5.0 Mbit/s for AV1 (`results/encoding.csv`), which is what the storage estimate of the ADR needs; no billing data exists. |
+| 0003 | Archive to object storage | Partly confirmed. Lab 2 measures the archive rate at 5.0 Mbit/s for AV1 (`results/encoding.csv`), which is what the storage estimate of the ADR needs; the price per event-hour is not measured. |
 | 0004 | Ladder, segment duration, initial level, codecs | Confirmed. The four variants of `results/encoding.csv` and the three profiles of `results/qoe.csv` are the numbers the ADR cites; the startup experiment (9.2 s to 2.5 s with `startLevel: 0`) is in `docs/qoe.md`. |
 | 0005 | Publish-subscribe and buffering at the edge | Confirmed. The 60 s break of `docs/deployment.md` loses no reading, and the load test of `results/load.csv` finds the ceiling of the chain at Θ ≈ 845 messages/s. |
 | 0006 | Python, SQLite and Mosquitto | Confirmed. `results/docker_stats.csv` shows the gateway at half of its core at the ceiling, so the language is not the limit; `results/inference.csv` shows the same for the detector. |
