@@ -1,8 +1,8 @@
-# Sports Event Streaming Platform: Labs 1 to 3
+# Sports Event Streaming Platform: Labs 1 to 4
 
 Domain: live sports event streaming (multi-camera video, audio, telemetry).
 
-Course project for *Architectures of Multimedia and Smart Systems*. Lab 1 covers the system context, requirements, architecture views, architecture decision records and quality scenarios, following ISO/IEC/IEEE 42010. Lab 2 adds the media processing pipeline, the quality ladder for adaptive streaming and the measurements behind the quality of experience. Lab 3 adds the telemetry channel of the wearables: an MQTT sensor channel, an edge and a server component, and the load test that finds the throughput of the chain.
+Course project for *Architectures of Multimedia and Smart Systems*. Lab 1 covers the system context, requirements, architecture views, architecture decision records and quality scenarios, following ISO/IEC/IEEE 42010. Lab 2 adds the media processing pipeline, the quality ladder for adaptive streaming and the measurements behind the quality of experience. Lab 3 adds the telemetry channel of the wearables: an MQTT sensor channel, an edge and a server component, and the load test that finds the throughput of the chain. Lab 4 embeds an ONNX person detector into the pipeline, measures it on the edge and on the server, and closes the project with `docs/architecture.md`.
 
 ## How to view the diagrams
 
@@ -17,7 +17,7 @@ npx @mermaid-js/mermaid-cli -i docs/diagrams/components.mmd \
 
 - `docs/requirements.md`: context, stakeholders, data register, FRs, NFRs
 - `docs/quality-scenarios.md`: two quality attribute scenarios
-- `docs/adr/`: six records, 0001 to 0003 from Lab 1, 0004 from Lab 2, 0005 and 0006 from Lab 3
+- `docs/adr/`: seven records, 0001 to 0003 from Lab 1, 0004 from Lab 2, 0005 and 0006 from Lab 3, 0007 from Lab 4
 - `docs/pipeline.md`: Lab 2 session 1, source material, pipeline, H.264 against AV1
 - `docs/qoe.md`: Lab 2 session 2, ladder, network profiles, QoE, link to the architecture
 - `pipeline/pipeline.py`: decoding, transformation, encoding, measurement
@@ -28,6 +28,10 @@ npx @mermaid-js/mermaid-cli -i docs/diagrams/components.mmd \
 - `docs/deployment.md`: Lab 3, the components, the patterns, the link break, the load, scalability, the stack
 - `smart/`: the sensor emulator, the subscriber, the gateway, the broker configuration, the compose file
 - `results/load.csv`, `results/docker_stats.csv`, `results/latency.png`: the load test, the resource use of every step and the chart
+- `ai/`: the detector, the quantizer, the benchmark, the accuracy script and the summary
+- `docs/inference.md`: Lab 4, the model, the integration, the measurements, the accuracy, the trade-off
+- `docs/architecture.md`: the final description of the system, Labs 1 to 4
+- `results/people.csv`, `results/inference.csv`, `results/labels.csv`, `results/accuracy.csv`, `results/placement.csv`: the model in the pipeline, the four variants, the labels and the comparison
 
 ## Lab 2, how to reproduce
 
@@ -114,6 +118,40 @@ python smart/break_test.py             # ~2 min, writes data/break.json
 | Throughput of the chain | Θ ≈ 845 messages/s against 822 to 850 for the 1000 kbit/s uplink; the gateway at 50 % of its core |
 | Latency below Θ | 2.5 to 4.8 ms mean, 7 ms at the 95th percentile |
 | Loss above Θ | 0.8 % at 1200 messages/s, 16.8 % at 1350, 15.2 % at 1500; the outbox discards 304 and 2 043, the edge broker queue the rest |
+
+## Lab 4, how to reproduce
+
+ONNX Runtime 1.23.2 and the rest of `ai/requirements.txt`. The model is not in the
+repository:
+
+```bash
+pip install -r ai/requirements.txt
+curl -L -o ai/models/ssd_mobilenet_v1_12.onnx \
+  https://github.com/onnx/models/raw/main/validated/vision/object_detection_segmentation/ssd-mobilenetv1/model/ssd_mobilenet_v1_12.onnx
+sha256sum ai/models/ssd_mobilenet_v1_12.onnx   # b8fba5e4...
+
+python ai/detect.py                 # ten frames, the input and the four outputs
+python pipeline/pipeline.py         # the pipeline with the detector, results/people.csv
+python ai/quantize.py               # float32 -> int8 on 100 calibration frames
+python ai/bench.py                  # 4 variants x 3 repetitions, results/inference.csv
+python ai/accuracy.py               # first run: 30 frames into data/eval/, template labels.csv
+# count the people on the frames, fill the second column of results/labels.csv
+python ai/accuracy.py               # results/accuracy.csv
+python ai/summary.py                # results/placement.csv and the table
+```
+
+The final description of the system is `docs/architecture.md`.
+
+## Lab 4 results
+
+| | |
+|---|---|
+| Model | SSD-MobileNet v1, ONNX opset 12, 29.5 MB, class 1 person, 2x2 tiles of the frame |
+| Model in the pipeline | 2 analyses per second, median 132 ms of the 500 ms budget, mean 13.4 people |
+| Accuracy, 30 labelled frames | float32 0.63 at ±3 people (MAE 2.97), int8 0.50 (MAE 4.07) |
+| Quantization | 29.5 MB to 10.0 MB, a factor of 2.95, only the convolutions |
+| Frame time | edge float32 129.4 ms, edge int8 119.7 ms, server 1 604 ms |
+| Placement | edge, float32: the link at which the server breaks even is 387 Mbit/s |
 
 ## Media licence
 

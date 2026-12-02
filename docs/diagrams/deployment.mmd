@@ -1,20 +1,31 @@
 graph TB
-  subgraph Edge[Edge node at venue]
+  subgraph Venue[Venue node: edge]
     C1[Cam capture]
+    M1[AV mixer]
     E1[Encoder]
-    M1[Mixer]
+    D1[Person detector<br/>ONNX float32, 1 thread]
     P1[Packager / segmenter]
+    S1[(Segment store)]
+    SENS[Sensor emulator]
+    BE[Edge broker]
+    GW[Gateway]
   end
-  subgraph Cloud[Cloud region]
+
+  subgraph Cloud[Cloud region: server]
     LBn[Load balancer]
     CDNn[CDN edge]
     ST[(Object storage)]
-    SEGn[(Segment store)]
+    BC[Server broker]
+    SUB[Subscriber]
     DASH[Dashboard]
   end
-  C1 --> M1 --> E1 --> P1 --> LBn --> CDNn
-  P1 --> SEGn
+
+  C1 --> M1 --> E1
+  E1 --> D1 --> E1
+  E1 --> P1 --> S1 --> LBn --> CDNn
   E1 --> ST
   DASH --> E1
   DASH --> P1
   CLIENT[Viewer device] --> CDNn
+
+  SENS --> BE --> GW -->|"1000 kbit/s link"| BC --> SUB
