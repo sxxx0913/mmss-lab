@@ -1,6 +1,6 @@
 # The model
 
-`ssd_mobilenet_v1_12.onnx` — SSD-MobileNet v1, trained on COCO, exported by tf2onnx.
+`ssd_mobilenet_v1_12.onnx`: SSD-MobileNet v1, trained on COCO, exported by tf2onnx.
 
 | | |
 |---|---|
@@ -11,7 +11,7 @@
 | Opset | 12 |
 | Input | `inputs`, uint8, NHWC, 1×300×300×3. The normalisation is inside the graph: the export casts to float and scales by 1/127.5 with an offset of −1 |
 | Outputs | `detection_boxes` 1×100×4 (ymin, xmin, ymax, xmax, normalised), `detection_classes` 1×100, `detection_scores` 1×100, `num_detections` 1 |
-| Classes used | 1 — person (COCO). The model returns at most 20 detections per pass after its own non-maximum suppression |
+| Classes used | 1, person (COCO). The model returns at most 20 detections per pass after its own non-maximum suppression |
 
 The file is not in the repository (`.gitignore`). To restore it:
 
@@ -24,13 +24,13 @@ sha256sum ai/models/ssd_mobilenet_v1_12.onnx     # must print the hash above
 `ssd_mobilenet_v1_12_int8.onnx` is produced from it by `ai/quantize.py` and is not
 in the repository either. It is 10.0 MB and carries the same input and outputs.
 
-## Why this model, and what it does not do
+## Why this model
 
 The intelligent function of the domain (Lab 1, no. 8) is the number of people on
 the pitch, used by the automatic framing of the broadcast: the camera crops to
 the group, so the controller needs to know how many people are in the frame.
 
-The model is 29 MB, runs in one thread at about 130 ms per 1080p frame, and its
+The model is 29 MB, runs in one thread at about 150 ms per 1080p frame, and its
 person class covers the players. What it does not do is count a scrum: the
 players are piled up and partly hidden, and the model sees 5 to 7 of the 9 to 11
 there. The accuracy section of `docs/inference.md` measures this.
@@ -38,5 +38,4 @@ there. The accuracy section of `docs/inference.md` measures this.
 The classes of the model do include a sports ball, and the instructions suggest
 "the ball is in the frame" for this domain. A check on ten frames of our video
 found the ball class in none of them: a rugby ball 10 px wide is below what a
-300×300 detector resolves. Counting people is the function the model can serve,
-and the limitation is recorded here rather than hidden.
+300×300 detector resolves. Counting people is the function the model can serve.

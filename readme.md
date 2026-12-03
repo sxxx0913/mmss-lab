@@ -147,11 +147,11 @@ The final description of the system is `docs/architecture.md`.
 | | |
 |---|---|
 | Model | SSD-MobileNet v1, ONNX opset 12, 29.5 MB, class 1 person, 2x2 tiles of the frame |
-| Model in the pipeline | 2 analyses per second, median 132 ms of the 500 ms budget, mean 13.4 people |
+| Model in the pipeline | 2 analyses per second, median 192 ms of the 500 ms budget, mean 13.4 people |
 | Accuracy, 30 labelled frames | float32 0.63 at ±3 people (MAE 2.97), int8 0.50 (MAE 4.07) |
 | Quantization | 29.5 MB to 10.0 MB, a factor of 2.95, only the convolutions |
-| Frame time | edge float32 129.4 ms, edge int8 119.7 ms, server 1 604 ms |
-| Placement | edge, float32: the link at which the server breaks even is 387 Mbit/s |
+| Frame time | edge float32 150.5 ms, edge int8 140.6 ms, server 1 641 ms |
+| Placement | edge, float32: at a 20 ms exchange the server never breaks even; at 1 ms it would need 202 Mbit/s |
 
 ## Media licence
 

@@ -100,21 +100,21 @@ R = w · h · f · d = 1920 · 1080 · 30 · 24 = 1 492 992 000 bit/s ≈ 1.49 G
 
 | Variant | Codec | Target, kbit/s | Size, MB | R<sub>act</sub>, kbit/s | K = R/R<sub>act</sub> | Encode, s | PSNR, dB | SSIM |
 |---|---|---|---|---|---|---|---|---|
-| `h264_2500` | H.264 (libx264, medium) | 2500 | 18.47 | 2462.2 | 606.4 | 23.34 | 38.89 | 0.9644 |
-| `h264_5000` | H.264 (libx264, medium) | 5000 | 36.83 | 4911.0 | 304.0 | 27.89 | 42.24 | 0.9799 |
-| `av1_2500` | AV1 (libsvtav1, preset 8) | 2500 | 18.64 | 2485.1 | 600.8 | 25.87 | 40.92 | 0.9701 |
-| `av1_5000` | AV1 (libsvtav1, preset 8) | 5000 | 37.32 | 4975.9 | 300.0 | 27.63 | 43.16 | 0.9783 |
+| `h264_2500` | H.264 (libx264, medium) | 2500 | 18.47 | 2462.2 | 606.4 | 29.81 | 38.89 | 0.9644 |
+| `h264_5000` | H.264 (libx264, medium) | 5000 | 36.83 | 4911.0 | 304.0 | 35.85 | 42.24 | 0.9799 |
+| `av1_2500` | AV1 (libsvtav1, preset 8) | 2500 | 18.61 | 2481.6 | 601.6 | 33.07 | 40.90 | 0.9700 |
+| `av1_5000` | AV1 (libsvtav1, preset 8) | 5000 | 37.32 | 4976.0 | 300.0 | 36.65 | 43.17 | 0.9783 |
 
 R<sub>act</sub> = 8·S/T by formula (2), K is the compression ratio, and both encoders receive the same input, the reference produced by the transformation stage. The reference of this run carries the detector overlay of Lab 4, whose boxes add detail that both encoders spend bits on: against the run of Lab 2, before the model was embedded, every PSNR is about 1.2 dB lower and every SSIM about 0.002 lower.
 
-**At the same bitrate.** At 2500 kbit/s AV1 gives 40.92 dB against 38.89 dB for H.264, a gain of 2.03 dB, and SSIM 0.9701 against 0.9644. At 5000 kbit/s the PSNR gain narrows to 0.92 dB (43.16 against 42.24) and SSIM is slightly lower (0.9783 against 0.9799).
+**At the same bitrate.** At 2500 kbit/s AV1 gives 40.90 dB against 38.89 dB for H.264, a gain of 2.01 dB, and SSIM 0.9700 against 0.9644. At 5000 kbit/s the PSNR gain narrows to 0.93 dB (43.17 against 42.24) and SSIM is slightly lower (0.9783 against 0.9799).
 
 **At the same quality.** Interpolating linearly between the two measured points of each codec:
 
-- equal PSNR 40.92 dB: H.264 needs 2500 + (40.92 − 38.89)/(42.24 − 38.89) · 2500 ≈ **4010 kbit/s**, and AV1 reaches the same value at 2500 kbit/s, so AV1 saves about **38 %** of the traffic;
-- equal SSIM 0.9701: H.264 needs 2500 + (0.9701 − 0.9644)/(0.9799 − 0.9644) · 2500 ≈ **3420 kbit/s**, so AV1 saves about **27 %**.
+- equal PSNR 40.90 dB: H.264 needs 2500 + (40.90 − 38.89)/(42.24 − 38.89) · 2500 ≈ **4000 kbit/s**, and AV1 reaches the same value at 2500 kbit/s, so AV1 saves about **38 %** of the traffic;
+- equal SSIM 0.9700: H.264 needs 2500 + (0.9700 − 0.9644)/(0.9799 − 0.9644) · 2500 ≈ **3400 kbit/s**, so AV1 saves about **27 %**.
 
-**Cost of the saving.** Encoding time grows by a factor of 1.11 at 2500 kbit/s (25.9 s against 23.3 s) and stays at parity at 5000 kbit/s (27.6 s against 27.9 s), because preset 8 of SVT-AV1 is a fast preset; a slower preset buys a few more percent of bitrate at several times the encoding time. The second cost is decoding: AV1 in a browser needs software decoding of the `dav1d` class or hardware support, while H.264 is decoded in hardware almost everywhere, including older set-top boxes. For a live broadcast that is the argument that decides the codec (ADR-0004).
+**Cost of the saving.** Encoding time grows by a factor of 1.11 at 2500 kbit/s (33.1 s against 29.8 s) and is close to parity at 5000 kbit/s (36.7 s against 35.9 s), because preset 8 of SVT-AV1 is a fast preset; the absolute seconds are the wall clock of one run and move with the load of the host, so the ratio between the two codecs is the number to read; a slower preset buys a few more percent of bitrate at several times the encoding time. The second cost is decoding: AV1 in a browser needs software decoding of the `dav1d` class or hardware support, while H.264 is decoded in hardware almost everywhere, including older set-top boxes. For a live broadcast that is the argument that decides the codec (ADR-0004).
 
 **The two metrics rank the codecs differently at 5000 kbit/s.** PSNR is a per-pixel error and rewards the rate allocation of AV1, while SSIM compares local luminance, contrast and structure: the in-loop filters of AV1 (CDEF and restoration) smooth the grain of the grass and of the crowd, which lowers the local contrast correlation although the picture looks cleaner. The two metrics therefore answer different questions, and the ladder rung below is chosen by SSIM, which tracks the structural fidelity of the scoreboard and of the players' silhouettes, with PSNR as a cross-check.
 

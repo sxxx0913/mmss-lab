@@ -1,9 +1,10 @@
 # Architecture of the sports streaming platform
 
-The final description of the system built in Labs 1 to 4. It replaces nothing:
-`docs/requirements.md`, `docs/quality-scenarios.md`, `docs/pipeline.md`,
-`docs/qoe.md`, `docs/telemetry.md` and `docs/inference.md` remain the reports of
-their own measurements, and this document is the whole they belong to.
+The final description of the system built in Labs 1 to 4. The reports of each
+measurement stay where they were, in `docs/requirements.md`,
+`docs/quality-scenarios.md`, `docs/pipeline.md`, `docs/qoe.md`,
+`docs/telemetry.md` and `docs/inference.md`; this document is the whole they
+belong to.
 
 ## Purpose and boundary
 
@@ -43,16 +44,16 @@ The components view carries the stages in the order they run: capture, mixer,
 encoder, packager, segment store, load balancer, CDN, player, with the archive
 writer and the object storage branching off the encoder. The telemetry branch
 hangs off the sensors: edge broker, gateway, server broker, subscriber. The
-detector sits inside the transformation stage of the encoder, which is where
-`process()` calls it.
+detector hangs off the encoder: `process()` calls it during the transformation
+stage and draws the result on the frame before encoding.
 
 The deployment view places every component on a node. The venue node runs the
-cameras, the mixer, the encoder with the detector, the packager, the edge broker,
-the gateway and the sensor emulator. The cloud region runs the load balancer, the
-CDN edge, the segment store, the object storage, the server broker, the
+cameras, the mixer, the encoder with the detector, the packager, the segment
+store, the edge broker, the gateway and the sensor emulator. The cloud region
+runs the load balancer, the CDN edge, the object storage, the server broker, the
 subscriber and the dashboard. The link between the two carries the compressed
-stream, the telemetry of the gateway and nothing else: the frames of the detector
-do not leave the venue.
+stream, the telemetry of the gateway and the control commands of the dashboard.
+The frames of the detector do not leave the venue.
 
 ## Decisions
 
@@ -65,7 +66,7 @@ Seven records, all accepted, none superseded.
 | 0003 | Archive to object storage | Partly confirmed. Lab 2 measures the archive rate at 5.0 Mbit/s for AV1 (`results/encoding.csv`), which is what the storage estimate of the ADR needs; the price per event-hour is not measured. |
 | 0004 | Ladder, segment duration, initial level, codecs | Confirmed. The four variants of `results/encoding.csv` and the three profiles of `results/qoe.csv` are the numbers the ADR cites; the startup experiment (9.2 s to 2.5 s with `startLevel: 0`) is in `docs/qoe.md`. |
 | 0005 | Publish-subscribe and buffering at the edge | Confirmed. The 60 s break of `docs/deployment.md` loses no reading, and the load test of `results/load.csv` finds the ceiling of the chain at Θ ≈ 845 messages/s. |
-| 0006 | Python, SQLite and Mosquitto | Confirmed. `results/docker_stats.csv` shows the gateway at half of its core at the ceiling, so the language is not the limit; `results/inference.csv` shows the same for the detector. |
+| 0006 | Python, SQLite and Mosquitto | Confirmed for the telemetry chain. `results/docker_stats.csv` shows the gateway at half of its core at the ceiling, so the language is not what limits the chain. The detector is the other case: it fills its one core at 150 ms per frame (`results/inference.csv`), which is why ADR-0007 gives it a thread budget rather than a faster language. |
 | 0007 | Detector on the edge, float32, one thread | Confirmed. `results/placement.csv` dominates both server variants, and `results/accuracy.csv` gives 0.63 at the tolerance of the domain against 0.50 for int8. |
 
 ## Quality indicators
@@ -84,12 +85,9 @@ measured stays in the table with the reason.
 | NFR-06, maintainability | a new camera changes no core code | the domain-specific code is one function, `process()` in `pipeline/pipeline.py`, and one module, `ai/detect.py` | `docs/pipeline.md`, "Pipeline"; `docs/inference.md`, "Integration" | met by construction: a second camera is another input to the same transformation |
 | QS-01, burst | ≤ 1.5 s at the 95th percentile, ≤ 2 stalls, request rate within plan | 0 stalls on the two faster profiles, 1 on the slowest after the fourth rung; request rate 25 000 per second at 50k viewers with 2 s segments | `results/qoe.csv`; `docs/qoe.md`, "Segment duration" | the stall measure is met on two of three profiles; the latency measure is not (same cause as NFR-01) |
 | QS-02, encoder failure | failover ≤ 3 s, frame drop ≤ 1 s | not measured | none | the scenario is a plan. Lab 3 measures a link failure and a component restart, which is the closest experiment in the project |
-| Intelligent module (Lab 4) | count within 3 people on 60% of frames, analysis frame within the 500 ms budget | A = 0.63 at ±3, frame time 129 ms, p95 133 ms | `results/accuracy.csv`; `results/placement.csv` row 1 | met, with a thin margin on the accuracy and a wide one on the time |
+| Intelligent module (Lab 4) | count within 3 people on 60% of frames, analysis frame within the 500 ms budget | A = 0.63 at ±3, frame time 151 ms, p95 157 ms | `results/accuracy.csv`; `results/placement.csv` row 1 | met: 0.63 against a target of 0.60, and 151 ms of the 500 ms budget |
 
 ## Trade-offs
-
-Three trade-offs, one from each lab, each with the parameter that is the balance
-point, both numbers and the record.
 
 The segment duration of 2 s (Lab 2) is the first balance point. Two-second
 segments make the playlist responsive: the player can change rung within 2 s, and
@@ -110,15 +108,15 @@ improved is the tolerance of a link failure, the attribute degraded is the age o
 the oldest reading in the system. ADR-0005.
 
 The model variant, float32 (Lab 4), is the third. float32 keeps the count within
-three people on 19 of 30 frames, takes
-129 ms per analysis frame and 103 MB of memory. int8 is 8% faster, needs 22% less
-memory and a third of the disk, and falls to 15 of 30 frames. The attribute
+three people on 19 of 30 frames, takes 151 ms per analysis frame and 103 MB of
+memory. int8 is 7% faster, needs 22% less memory and a third of the disk, and
+keeps the count within three people on 15 of 30 frames. The attribute
 improved is the accuracy of the count, the attribute degraded is the frame time
 and the memory of the node. ADR-0007.
 
 ## Directions for further research
 
-Three questions the work does not answer, each as an experiment.
+Three experiments that carry the work further.
 
 Does the count hold on a different scene? Goal: know whether 0.63 is a
 property of the model or of this pitch. Question: does the accuracy at ±3 stay
@@ -145,18 +143,17 @@ the play moves quickly.
 ## Demonstration
 
 Seven minutes, run from the repository root with the environment of Lab 2
-activated. The times are the running order of the report; the commands are what is typed.
+activated.
 
 | Minute | What is shown | Command or file |
 |---|---|---|
 | 0:00 | the final architecture, one slide: the three views, the four labs | `docs/architecture.md`, `docs/diagrams/*.svg` |
-| 1:00 | the model and its provenance | `ai/models/README.md`, `python ai/detect.py` |
-| 2:30 | the pipeline with the detector, and the reference with boxes | `python pipeline/pipeline.py --skip-reference` |
-| 4:00 | the count of every analysis frame | `results/people.csv`, `docs/inference.md`, "Integration" |
+| 1:00 | the model and its provenance; the pipeline started in a second window | `ai/models/README.md`, `python ai/detect.py`, then `python pipeline/pipeline.py --skip-reference` (about five minutes) |
+| 2:30 | where the detector sits in the pipeline and at which rate it runs | `pipeline/pipeline.py`, `process()`; `docs/inference.md`, "Integration" |
+| 4:00 | the count of every analysis frame | `results/people.csv` |
 | 5:00 | the four variants and the placement table | `python ai/summary.py`, `results/placement.csv` |
-| 6:00 | the trade-off and the review condition | `docs/adr/0007-edge-ai-placement.md` |
+| 6:00 | the reference with the boxes, and the trade-off | `data/reference.mkv`; `docs/adr/0007-edge-ai-placement.md` |
 | 6:45 | the telemetry channel and its break, from Lab 3 | `docs/deployment.md`, "Link break" |
 
 The demonstration runs the components: the detector is executed on the video, the
-pipeline writes `results/people.csv`, and `ai/summary.py` prints the table from the
-files that are in the repository.
+pipeline writes `results/people.csv`, and `ai/summary.py` prints the table.

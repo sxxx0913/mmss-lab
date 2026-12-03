@@ -1,5 +1,5 @@
 variant,place,model,med_ms,p95_ms,p95_ci,mem_mb,cpu,accuracy,dominated_by
-edge_float32,edge,float32,129.4,132.7,2.4,103.4,1.0,0.633,
-edge_int8,edge,int8,119.7,123.0,2.7,81.0,1.0,0.5,
-server_float32,server,float32,1604.1,1692.0,53.1,20.4,14.18,0.633,edge_float32
-server_int8,server,int8,1611.1,1701.0,48.2,21.8,13.74,0.5,"edge_float32,edge_int8,server_float32"
+edge_float32,edge,float32,150.5,157.3,2.1,103.4,0.99,0.633,
+edge_int8,edge,int8,140.6,150.7,21.3,80.5,0.99,0.5,
+server_float32,server,float32,1640.7,1719.7,11.2,20.7,13.1,0.633,edge_float32
+server_int8,server,int8,1634.6,1718.4,31.0,21.5,13.46,0.5,"edge_float32,edge_int8"
